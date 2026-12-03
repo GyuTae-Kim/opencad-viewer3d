@@ -1940,6 +1940,19 @@ function cubeTouchOpts(t: boolean | ViewCubeTouchOptions | undefined): false | R
   const band = typeof o.band === 'number' && Number.isFinite(o.band) ? Math.max(0.1, Math.min(0.4, o.band)) : CUBE_TOUCH_BAND;
   return { size, band };
 }
+/**
+ * 0.122.0 둥근 모서리 사각형 경로(편 뷰 큐브 바탕): roundRect가 있으면 그대로(0.121.0과 같은 호출 하나), 없으면(Safari 16 전 — iOS 15.4~15.x) arcTo 넷으로 같은 꼴.
+ * 0.121.0은 있는지 보지 않고 불러 옛 iOS에서 편 큐브 그리기가 TypeError로 끊겼다(바탕·테두리·큐브가 모두 빠진 빈 칸)
+ */
+function roundBox(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  if (typeof ctx.roundRect === 'function') return ctx.roundRect(x, y, w, h, r);
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
 /** 표준 뷰 키 — 0.10.0부터 작은 모듈에 두고(0.54.0 viewkeys.ts — camera.ts가 다시 내보낸다) 여기서도 같은 객체를 내보낸다(opencad-viewer3d/viewer로 가져오던 앱) */
 export { VIEW_KEYS };
 const UNIT_LABEL: Record<Scene3d['units'], string> = { mm: 'mm', inch: 'in', m: 'm', unknown: '' };
@@ -10271,7 +10284,8 @@ export class Viewer3d {
     ctx.globalAlpha = 0.86;
     ctx.fillStyle = th.background;
     ctx.beginPath();
-    ctx.roundRect(0.5, 0.5, size - 1, size - 1, 10);
+    // 0.122.0 roundRect가 없는 브라우저(iOS 15.4~15.x)는 arcTo로(있으면 0.121.0 그대로)
+    roundBox(ctx, 0.5, 0.5, size - 1, size - 1, 10);
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.strokeStyle = th.cubeEdge;
