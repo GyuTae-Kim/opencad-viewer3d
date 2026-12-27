@@ -494,8 +494,9 @@ describe('Viewer3d: 열린 수직 발(refine이 있을 때)', () => {
     expect(run((i) => (calls.push(i), null))).toEqual(plain);
     expect(opens(calls).length).toBeGreaterThan(0);
     expect(run(() => [NaN, 0, 0])).toEqual(plain);
-    // 코어 점 그대로 돌려주면(앱이 모른다) 열린 후보가 아니다 — 0.14.0 종류만 refined
-    const same = run((i) => (i.open ? i.point : null));
+    // 수직 발은 코어 점(토막 끝) 그대로 돌려줘도 열린 후보가 아니다 — 끝점 붙잡기가 맡는다.
+    // 0.123.0: 교차점은 뺐다 — 약속이 「모르면 null만」으로 바뀌어, 돌려준 점은 코어 점과 같아도 확인한 교차점이다(v01230refineopen.test.ts)
+    const same = run((i) => (i.open && i.kind === 'perpendicular' ? i.point : null));
     expect(same).toEqual(plain);
   });
 

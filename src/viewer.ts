@@ -266,6 +266,7 @@ import {
   normalizeKeySnapKeys,
   orderedText,
   pointText,
+  sameMeasured,
   samePoint3,
   skipPoints,
   snapKindText,
@@ -648,7 +649,8 @@ export interface MeasureSnapOptions {
    * 0.15.0: 코어 교차점('intersection' — 두 선분, 둘째는 SnapRefineInput.other)도 넘긴다. 또 이 함수가 있으면 꺾은선으로는 후보가 없는
    * "열린 후보"(SnapRefineInput.open — 첫 점에서 내린 발이 토막 밖인 커서 둘레 토막의 수직 발, 허용치보다 조금 떨어져 지나가는 두 토막의 교차점)도
    * 부른다. 앱이 돌려준 점이 커서에서 붙잡기 거리 안이고 보이면(눈 뒤·가까운 면 앞·단면에 잘린 쪽이 아니고 가리지 않음) 그 점으로 붙잡기 후보가 되고,
-   * null이면 후보가 없다(refine이 없거나 null만 돌려주면 0.14.0과 같다). 열린 후보는 미리 보기 한 번에 새로 OPEN_REFINE_CALLS(6)번까지 부르고,
+   * null이면 후보가 없다(refine이 없거나 null만 돌려주면 0.14.0과 같다 — 0.123.0부터 열린 교차점은 넘긴 점을 그대로 돌려줘도 확인한 교차점으로 받으므로, 모르면 null을 준다).
+   * 열린 후보는 미리 보기 한 번에 새로 OPEN_REFINE_CALLS(6)번까지 부르고,
    * 커서 광선을 뺀 입력으로 기억해(setMeasureSnap마다 새로) 같은 둘레에서는 다시 부르지 않는다.
    * 0.18.0: 축(첫 점 축 — inference.axisEdges, 끌어온 축 — inference.track)이 선분과 만나는 점도 'axisEdge'로 그 축 직선(SnapRefineInput.line)과 함께 넘긴다.
    * 앱이 축 직선과 그 선분 곡선의 교차점을 주면 축 직선 위로 내린 자리를 쓰고(앱 점에서 화면 반 화소 넘게 축을 벗어나면 버린다), null이면 꺾은선 위 점 그대로다.
@@ -9000,7 +9002,8 @@ export class Viewer3d {
   /**
    * 한 화면 자리의 측정 후보(차례대로, max개까지): 첫째는 그 자리 마우스 미리 보기와 같은 것(measureAt 그대로), 다음은 앞 후보로 고른 점 붙잡기 자리를 빼고 같은 measureAt —
    * 그래서 붙잡기 차례·우선(0.41.0)·다듬기·잠금·구간 단면이 그대로다. 점 붙잡기가 다하면 선 추론(축·나란함·끌어온 축·잠근 선 교차) 하나, 그다음 선 추론 없이
-   * 'fallback' 앱 점과 붙잡지 않은 자리(선분·면 위 점, 잠근 동안이면 커서를 잠근 선에 내린 자리). 자리가 꼭 같은 결과는 앞의 것만 둔다.
+   * 'fallback' 앱 점과 붙잡지 않은 자리(선분·면 위 점, 잠근 동안이면 커서를 잠근 선에 내린 자리). 자리가 꼭 같은 결과는 앞의 것만 둔다
+   * (0.123.0 앱이 다듬은 점끼리는 셈 오차만 다른 것도 — sameMeasured).
    * 후보마다 같은 앞 상태(기준 선분 — refsBefore)에서 구하고, 끝나면 그 상태로 되돌린다(entry.after = 그 후보를 고른 뒤 상태)
    */
   private keyCandidates(x: number, y: number, pointerType: string, max: number): KeyEntry[] {
@@ -9013,7 +9016,7 @@ export class Viewer3d {
       const kc: KeyPass = { skip: skip.slice(), lines, src: null };
       const m = this.measureAt(x, y, pointerType, undefined, kc);
       if (!m) break;
-      if (!out.some((e) => samePoint3(e.pick.p, m.p))) out.push({ pick: m, skip: kc.skip, lines, after: this.refsNow() });
+      if (!out.some((e) => sameMeasured(e.pick, m))) out.push({ pick: m, skip: kc.skip, lines, after: this.refsNow() });
       const src = kc.src;
       if (src) {
         if (inPoints(skip, src)) break;
