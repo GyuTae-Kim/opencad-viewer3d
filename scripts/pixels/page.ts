@@ -2097,7 +2097,7 @@ const v0150open: Need = (v, c) => {
 /**
  * 0.15.0 열린 수직 발·교차점 다듬기 값(arc2 자료): 원 밖 멀리 있는 첫 점에서 원으로 내린 발(꺾은선 발은 토막 밖)을 가리키고 찍은 결과(원 위인지, 거리가 정확한 값과 1e-9 안인지),
  * 원과 곧은 선분의 교차점(꺾은선 교차점을 정확한 교차점으로), 두 원의 교차점(꺾은선끼리 비켜 가는 자리 — 넓힌 교차)을 가리키고 찍은 결과.
- * 같은 차례를 refine 없이·null·코어 점 그대로·맞은쪽 점으로 되풀이해 refine 없이와 같은지, 원을 따라 지나갈 때 미리 보기 한 번의 열린 후보 호출 수(한도 안)와
+ * 같은 차례를 refine 없이·null·코어 점 그대로(열린 수직 발만 — 0.123.0부터 교차점은 돌려준 점을 그대로 받는다)·맞은쪽 점으로 되풀이해 refine 없이와 같은지, 원을 따라 지나갈 때 미리 보기 한 번의 열린 후보 호출 수(한도 안)와
  * 같은 길을 다시 지나갈 때 0인지(기억), 잠금 중에는 부르지 않는지
  */
 const openValues: ValueSet = {
@@ -2235,7 +2235,7 @@ const openValues: ValueSet = {
     const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
     out.push(['refined-differs', !same(refined, plain)]);
     out.push(['null-same', same(sweep({ refine: () => null }), plain)]);
-    out.push(['core-same', same(sweep({ refine: (i: any) => (i.open ? i.point : null) }), plain)]);
+    out.push(['core-same', same(sweep({ refine: (i: any) => (i.open && i.kind === 'perpendicular' ? i.point : null) }), plain)]);
     // 고리 중심에 대해 맞은쪽 점(붙잡기 거리 밖)을 돌려주면 모두 버린다
     out.push(['far-same', same(sweep({ refine: (i: any) => [2 * C2_RING.c[0]! - i.point[0], 2 * C2_RING.c[1]! - i.point[1], i.point[2]] }), plain)]);
     // 호출 한도·기억: 원을 따라 지나갈 때 미리 보기 한 번의 열린 후보 호출 수, 같은 길을 다시 지나갈 때

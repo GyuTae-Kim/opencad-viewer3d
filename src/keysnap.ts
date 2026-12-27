@@ -376,6 +376,17 @@ export function samePoint3(a: readonly number[], b: readonly number[]): boolean 
   return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 }
 
+/**
+ * 후보 돌리기에서 한 후보로 볼 두 붙잡기인지(0.123.0): 자리가 꼭 같거나(samePoint3), 둘 다 앱이 다듬은 같은 종류의 점이고 셈 오차(좌표 크기의 1e-9배)만 다르다.
+ * 같은 교차점을 이웃 토막 짝마다 앱에 물으면(코어 교차점과 열린 후보) 끝자리만 다른 답이 와, 0.122.0은 한자리의 교차점 하나를 Tab 차례에 두 번 세었다
+ */
+export function sameMeasured(a: { p: readonly number[]; kind: SnapKind | null; refined?: boolean }, b: { p: readonly number[]; kind: SnapKind | null; refined?: boolean }): boolean {
+  if (samePoint3(a.p, b.p)) return true;
+  if (!a.refined || !b.refined || a.kind !== b.kind) return false;
+  const p = a.p, q = b.p;
+  return Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!) <= 1e-9 * (1 + Math.max(Math.abs(p[0]!), Math.abs(p[1]!), Math.abs(p[2]!)));
+}
+
 /** 점 목록에 꼭 같은 점이 있는지 */
 export function inPoints(list: readonly (readonly number[])[], p: readonly number[]): boolean {
   for (const q of list) if (samePoint3(q, p)) return true;

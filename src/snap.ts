@@ -158,6 +158,8 @@ export interface SnapRefineInput {
    * 0.20.0: 'axisEdge'도 열린 후보가 있다 — 직선(line)이 토막과 3D로 만나지 않지만 그 활꼴(현과 곡선 사이)을 지날 만큼 가까이 지나간다. point는 직선 위에서 토막에 가장 가까운 점.
    * 0.22.0: 직선이 현의 직선과 같은 평면에서 토막 밖에서 만나거나 나란하면(활꼴을 두 번 지날 수 있다) 현의 다른 끝(나란하면 각 끝)에서 직선에 내린 발을 point로
    * 한 번 더 부른다. 앱은 같은 계산(point 둘레의 교차 하나)이면 두 교차를 따로 준다
+   * 0.123.0 약속이 바뀜: 'intersection'은 모르거나 두 곡선이 만나지 않으면 null만 돌려준다. 점을 돌려주면 point와 꼭 같아도 앱이 확인한 교차점으로 받는다
+   * (0.122.0까지는 point에서 화면 반 화소 안이면 모른다는 뜻으로 보고 버렸다). 'perpendicular'는 그대로 — point(토막 끝)에서 반 화소 안의 발은 끝점 붙잡기가 맡아 후보가 없다
    */
   open?: boolean;
 }
@@ -483,14 +485,25 @@ export interface OpenSnapCandidate {
   edge?: [V3, V3];
   /** 다듬은 점이 그 묶음(둘 다)의 단면에서 남는 쪽인지 */
   keep?: (p: readonly number[]) => boolean;
-  /** 같은 점·코어 점 그대로로 볼 세계 거리(그 깊이에서 화면 반 화소) */
+  /** 같은 점(수직 발이면 토막 끝과 같은 자리도 — footAtEnd)으로 볼 세계 거리(그 깊이에서 화면 반 화소) */
   tol: number;
+}
+
+/**
+ * 앱이 준 점 q가 토막 끝(코어 점)에서 화면 반 화소(tol) 안의 열린 수직 발이라 끝점 붙잡기에 맡길지(0.15.0부터의 규칙 — 0.123.0부터 수직 발에만 쓴다).
+ * - 열린 수직 발: 코어 점이 곡선 위 꼭짓점이라 끝점 붙잡기가 같은 자리를 이미 맡는다. 그 안의 발까지 받으면 모서리 끝마다 끝점과 수직 발이 한자리에 겹쳐 커서 쪽에 따라
+ *   종류가 바뀐다(그물 꼭짓점은 float32라 앱의 발과 셈 오차보다 크게 다르다)
+ * - 넓힌 교차('intersection'): 거르지 않는다(늘 false). 코어 점은 비켜 지나가는 두 토막 사이 가운데라 다른 붙잡기가 없는 자리다. 앱이 점을 돌려주면 코어 점과 꼭 같아도
+ *   확인한 교차점이다(지름이 같은 두 원이 맞닿는 자리는 두 현 사이 가운데가 곧 교차점이다) — 모르면 앱이 null을 준다
+ */
+function footAtEnd(c: Pick<OpenSnapCandidate, 'kind' | 'p' | 'tol'>, q: V3): boolean {
+  return c.kind === 'perpendicular' && dist3(q, c.p) <= c.tol;
 }
 
 /**
  * 열린 후보 풀기(0.15.0, 순수 — 앱 함수는 refine으로 받는다): 차례대로 기억(memo)을 먼저 보고, 없으면 남은 호출 수(budget.calls) 안에서만
  * 앱 다듬기를 불러(입력은 복사본, open = true) 기억한다. 받을 수 있는 점만 붙잡기 후보(refined = true, p = 다듬은 점, core = 코어 점)로 돌려준다:
- * 수 셋인 점이고, 코어 점에서 tol보다 멀고(그대로 돌려주면 앱이 정확한 점을 모른다는 뜻으로 본다), 그 묶음의 단면에서 남는 쪽이며,
+ * 수 셋인 점이고(모르면 null — 0.123.0부터 교차점은 코어 점과 같은 점도 받는다), 수직 발이면 코어 점(토막 끝)에서 tol보다 멀고(footAtEnd), 그 묶음의 단면에서 남는 쪽이며,
  * 앞서 받은 같은 종류의 점과 tol 안에서 겹치지 않을 때(같은 곡선의 이웃 토막에서 같은 발·교차점이 여러 번 나오면 하나 — 커서에 가까운 토막 것).
  * 커서 거리·가림·눈 뒤는 붙잡기 고르기(chooseMeasureSnap)가 다듬은 점으로 따진다
  */
@@ -521,7 +534,7 @@ export function refineOpen(
       q = finitePoint(refine(input));
       memo.set(key, q);
     }
-    if (!q || dist3(q, c.p) <= c.tol || (c.keep && !c.keep(q))) continue;
+    if (!q || footAtEnd(c, q) || (c.keep && !c.keep(q))) continue;
     if (out.some((o) => o.kind === c.kind && dist3(o.p, q) <= c.tol)) continue;
     const s: SnapCandidate = { p: [q[0], q[1], q[2]], kind: c.kind, id: c.id, seg: c.seg, refined: true, core: c.p };
     if (c.other) s.other = c.other;
